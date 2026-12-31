@@ -3,7 +3,8 @@ import * as THREE from './three.js';
 import { makeHero } from './hero.js';
 import { mat, mesh } from './parts.js';
 import { paint } from './real.js';
-export { sound, sfx, babble } from './music.js';
+import { sound, sfx, voice } from './music.js';
+export { sound, sfx, voice };
 
 const out3 = t => 1 - (1 - t) ** 3;
 export function makeStage(canvas) {
@@ -59,7 +60,7 @@ export function makeStage(canvas) {
     flash(c, x) { boomC.setStyle('rgb(' + c + ')'); boomV = 1; side = x < .5 ? 0 : 1; },
     tick(t, dt) { now = t; if (until && t > until) { until = 0; me.set(base); }
       for (const q of [...tw]) { q.t += dt; const k = Math.min(1, q.t / q.d); q.fn(k); if (k === 1) { tw.splice(tw.indexOf(q), 1); q.end?.(); } }
-      me.tick(t, dt); boomV *= Math.exp(-dt * 2.6); rims.forEach((l, i) => { l.color.copy(warm).lerp(boomC, Math.min(1, boomV * 1.5)); l.intensity = 1.4 + boomV * (i === side ? 7 : 3); });
+      me.level = voice.level; me.tick(t, dt); boomV *= Math.exp(-dt * 2.6); rims.forEach((l, i) => { l.color.copy(warm).lerp(boomC, Math.min(1, boomV * 1.5)); l.intensity = 1.4 + boomV * (i === side ? 7 : 3); });
       blob.position.x = me.g.position.x; blob.material.opacity = 1 - me.g.position.y * .9;
       if (grip) { me.g.updateMatrixWorld(); me.hand(1, a); rk.position.lerp(a.setY(a.y + .62).setZ(a.z + .1), Math.min(1, dt * 16)); rk.rotation.z = -.1 + me.root.rotation.z; }
       if (flame.visible) flame.children.forEach((q, i) => { q.scale.y = .8 + Math.sin(t * 60 + i * 2) * .25; });
