@@ -1,19 +1,21 @@
-// All music is played live by the browser: a winter pop tune written for this page, with bells, warm synth chords, synth bass, a big snare and sleigh bells.
+// All music is played live by the browser: the old English carol "We Wish You a Merry Christmas and a Happy New Year" (traditional), arranged for this page.
 // It follows the show: tiptoe while he plans, a drum roll before the launch, silence in the air, the party afterwards.
 const N = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 const midi = s => N[s[0]] + 12 * (+s.at(-1) + 1) + (s.includes('#') ? 1 : s.includes('b') ? -1 : 0);
 const hz = m => 440 * 2 ** ((m - 69) / 12);
 const line = s => s.split(/[\s|]+/).filter(Boolean).map(x => { const [p, d] = x.split(':'); return [p === '-' ? null : midi(p), +d]; });
 
-const HOOK = 'E5:.5 G5:.5 C6:1 B5:.5 G5:.5 E5:1|D5:.5 G5:.5 B5:1 A5:.5 G5:.5 D5:1|C5:.5 E5:.5 A5:1 G5:.5 E5:.5 C5:1|A5:1 G5:.5 F5:.5 G5:2';
-const LIFT = 'A5:1.5 G5:.5 A5:1 C6:1|B5:1.5 A5:.5 B5:1 D6:1|G5:1 B5:1 G5:.5 E5:1.5|A5:1 G5:.5 E5:.5 C5:2|A5:.5 A5:.5 C6:1 A5:.5 G5:.5 F5:1|G5:.5 G5:.5 B5:1 G5:.5 A5:.5 B5:1|C6:3 -:1|-:2 G5:.5 A5:.5 B5:1';
-// drums, one letter for each half beat: K kick, S snare, t tom, . rest
+// each part opens on the upbeat ("We"), so its last bar is one beat short
+const WISH = 'G4:1|C5:1 C5:.5 D5:.5 C5:.5 B4:.5|A4:1 A4:1 A4:1|D5:1 D5:.5 E5:.5 D5:.5 C5:.5|B4:1 G4:1 G4:1|E5:1 E5:.5 F5:.5 E5:.5 D5:.5|C5:1 A4:1 G4:.5 G4:.5|A4:1 D5:1 B4:1|C5:2';
+const TIDINGS = 'G4:1|C5:1 C5:1 C5:1|B4:2 B4:1|C5:1 B4:1 A4:1|G4:2 D5:1|E5:1 D5:1 C5:1|G5:1 G4:1 G4:.5 G4:.5|A4:1 D5:1 B4:1|C5:2';
+const WISH_CH = 'C F D G E Am Dm-G C', TIDINGS_CH = 'C G Am G C Em Dm-G C';
+// drums, one letter for each half beat of a three-beat bar: K kick, S snare, t tom, . rest
 const TUNES = {
-  sneak: { bpm: 108, key: 2, mel: 'C4:.5 -:.5 G4:.5 -:.5 C4:.5 -:.5 E4:.5 -:.5|A4:.5 G4:.5 E4:.5 -:.5 C4:.5 -:1.5|D4:.5 -:.5 A4:.5 -:.5 D4:.5 -:.5 F4:.5 -:.5|G4:.5 F4:.5 D4:.5 B3:.5 C4:.5 -:1.5', drum: '........', string: 1, sleigh: .5 },
-  warm: { bpm: 108, key: 2, mel: 'E5:2 G5:1 E5:1|D5:3 -:1|C5:2 E5:1 C5:1|A4:3 -:1|A4:1 C5:1 F5:1 A5:1|G5:2 D5:2|E5:4|-:4', ch: 'C G Am F F G C C', drum: 'K...K...', sleigh: .7, bass: .16, pad: 1.2 },
-  party: { bpm: 112, key: 2, mel: [HOOK, HOOK, LIFT].join('|'), ch: 'C G Am F C G Am F F G Em Am F G C C', drum: 'K.S.KKS.|K.S.KKS.|K.S.KKS.|K.S.KSSt', sleigh: 1, bass: .24, pad: 1, eighths: 1, clap: 1 },
+  sneak: { bpm: 150, key: -7, mel: WISH, drum: '......', string: 1, sleigh: .5 },
+  warm: { bpm: 114, key: 5, mel: [WISH, TIDINGS].join('|'), ch: [WISH_CH, TIDINGS_CH].join(' '), drum: 'K.....', sleigh: .7, bass: .16, pad: 1.2 },
+  party: { bpm: 164, key: 5, mel: [WISH, TIDINGS, WISH].join('|'), ch: [WISH_CH, TIDINGS_CH, WISH_CH].join(' '), drum: 'K.S.S.|K.S.S.|K.S.S.|K.S.St', sleigh: 1, bass: .26, pad: 1, full: 1, clap: 1 },
 };
-const CH = { C: [48, 55, 64], G: [43, 55, 62], Am: [45, 57, 64], F: [41, 57, 60], Em: [40, 55, 59] };
+const CH = { C: [48, 55, 64], G: [43, 55, 62], Am: [45, 57, 64], F: [41, 57, 60], Em: [40, 55, 59], D: [38, 57, 66], Dm: [38, 57, 65], E: [40, 56, 59] };
 
 let ac, out, wet, musicBus, voiceBus, noiseBuf, playing = null, want = null, timer, on = true;
 const strings = new Map();
@@ -64,13 +66,15 @@ function sleigh(t, v) { hiss(t, 7800, 6, v, .08); hiss(t, 10400, 8, v * .7, .06)
 function slap(t, v = .3, k = 1) { const o = osc('triangle', 420 * k, t, .1, env(t, .001, v * .8, .07, musicBus)); o.frequency.exponentialRampToValueAtTime(300 * k, t + .07); hiss(t, 2400, .9, v * .8, .04); }
 function clap(t, v = .3) { for (const d of [0, .011, .024]) hiss(t + d, 1500, 1.3, v, d ? .11 : .02); }
 
-function events(p) { const ev = [], spb = 60 / p.bpm, bars = p.drum.split('|'), ch = p.ch?.split(' '); let b = 0;
-  for (const [m, d] of line(p.mel)) { if (m) ev.push([b, t => { const k = m + p.key; if (p.string) return pluck(k, t, .34); bell(k, t, p.eighths ? .17 : .12); pluck(k - 12, t, p.eighths ? .14 : .08); if (p.eighths && d >= 1) bell(k + 12, t + spb / 2, .035); }]); b += d; }
-  for (let i = 0, n = Math.round(b / 4); i < n; i++) { const at = i * 4, tri = ch && CH[ch[i]].map(m => m + p.key);
-    if (tri) { ev.push([at, t => pad(tri, t, 4 * spb, p.pad)]); const r = tri[0] > 46 ? tri[0] - 12 : tri[0]; if (p.eighths) for (let j = 0; j < 8; j++) ev.push([at + j / 2, t => low(r + (j % 4 === 3 ? 12 : 0), t, spb * .42, p.bass)]); else for (const j of [0, 2]) ev.push([at + j, t => low(r, t, spb * 1.4, p.bass)]); }
-    [...bars[i % bars.length]].forEach((c, j) => { const q = at + j / 2; if (c === 'K') ev.push([q, t => kick(t, p.eighths ? .6 : .3)]); if (c === 'S') ev.push([q, t => { snare(t, .3); if (p.clap) clap(t, .16); }]); if (c === 't') ev.push([q, t => tom(t, .45)]); });
-    for (let j = 0; j < 8; j++) ev.push([at + j / 2, t => sleigh(t, (j % 2 ? .05 : .1) * p.sleigh)]); }
-  return { ev: ev.sort((x, y) => x[0] - y[0]), len: b * spb, spb }; }
+function events(p) { const ev = [], spb = 60 / p.bpm, bars = p.drum.split('|'), ch = p.ch?.split(' '), notes = line(p.mel), len = notes.reduce((a, n) => a + n[1], 0); let b = 0;
+  const add = (at, f, tag) => ev.push([at % len, f, tag]); // the last bar runs over into the next upbeat
+  for (const [m, d] of notes) { if (m) add(b, t => { const k = m + p.key; if (p.string) return pluck(k, t, .34); bell(k, t, p.full ? .2 : .15); pluck(k - 12, t, p.full ? .18 : .1); if (p.full) bell(k + 12, t, .06); }, 'tune'); b += d; }
+  for (let i = 0; i < len / 3; i++) { const at = 1 + i * 3, two = ch && ch[i].split('-');
+    two?.forEach((c, h) => { const tri = CH[c].map(m => m + p.key), q = at + h, d = two.length > 1 ? h + 1 : 3, r = tri[0] > 46 ? tri[0] - 12 : tri[0]; add(q, t => { pad(tri, t, d * spb, p.pad); low(r, t, spb * Math.min(d, 1.5), p.bass); }); });
+    if (p.full) { const tri = CH[two.at(-1)].map(m => m + p.key); for (const j of [1, 2]) add(at + j, t => { pluck(tri[1], t, .1); pluck(tri[2], t, .1); }); }
+    [...bars[i % bars.length]].forEach((c, j) => { const q = at + j / 2; if (c === 'K') add(q, t => kick(t, p.full ? .6 : .25)); if (c === 'S') add(q, t => { snare(t, .16); if (p.clap) clap(t, .1); }); if (c === 't') add(q, t => tom(t, .4)); });
+    for (let j = 0; j < 6; j++) add(at + j / 2, t => sleigh(t, (j % 2 ? .05 : .1) * p.sleigh)); }
+  return { ev: ev.sort((x, y) => x[0] - y[0]), len: len * spb, spb }; }
 function play(name) { stop(); if (!ac) return; const p = events(TUNES[name]), me = playing = { name }; let i = 0, t0 = ac.currentTime + .08; const T = TUNES[name]; for (const [m] of line(T.mel)) if (m) string(m + T.key - (T.string ? 0 : 12));
   const g = musicBus.gain; g.cancelScheduledValues(ac.currentTime); g.setTargetAtTime(speaking ? .3 : .8, ac.currentTime, .02);
   const tick = () => { if (playing !== me) return; if (ac.state === 'running') while (true) { if (i >= p.ev.length) { i = 0; t0 += p.len; } const e = p.ev[i], t = t0 + e[0] * p.spb; if (t > ac.currentTime + .35) break; if (t > ac.currentTime - .05) e[1](Math.max(t, ac.currentTime)); i++; } timer = setTimeout(tick, 90); }; tick(); }
