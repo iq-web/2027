@@ -1,0 +1,52 @@
+// Mustafa on the river bank: enters, talks, holds the card and throws it into the sky.
+import * as THREE from './three.js';
+import { makeHero } from './hero.js';
+import { mat, mesh } from './parts.js';
+import { paint } from './real.js';
+export { sound, sfx, babble } from './music.js';
+
+const out3 = t => 1 - (1 - t) ** 3;
+export function makeStage(canvas) {
+  const R = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' });
+  R.toneMapping = THREE.NeutralToneMapping; R.toneMappingExposure = 1.06; R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap; R.setClearColor(0, 0);
+  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(24, 1, .1, 40); cam.position.set(0, 2.15, 9.6); cam.lookAt(0, 1.7, 0);
+  const er = new THREE.Scene(), panel = (c, i, w, h, x, y, z) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(i), side: THREE.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); er.add(m); };
+  er.background = new THREE.Color('#7d4a4a'); panel('#fff4e4', 9, 7, 5, -6, 7, 6); panel('#ffe2c0', 5, 4, 8, 9, 2, 3); panel('#ffb48a', 4, 9, 3, 0, 3, -9); panel('#ffffff', 3, 9, 9, 0, 11, 0); panel('#a8505a', 1.3, 18, 18, 0, -9, 0); panel('#ffffff', 6, 6, 1.4, 2, 2.4, 9);
+  scene.environment = new THREE.PMREMGenerator(R).fromScene(er, .03).texture; scene.environmentIntensity = .72;
+  const sun = new THREE.DirectionalLight('#fff0dc', 2.4); sun.position.set(-3, 6, 7); sun.castShadow = true; sun.shadow.mapSize.setScalar(1024); Object.assign(sun.shadow.camera, { left: -2.4, right: 2.4, top: 3.6, bottom: -1, near: 1, far: 20 }); sun.shadow.bias = -.0006; sun.shadow.normalBias = .025; sun.shadow.radius = 5;
+  const rims = [-1, 1].map(s => { const l = new THREE.DirectionalLight('#ffc27a', 1.4); l.position.set(s * 5, 3.5, -4); scene.add(l); return l; });
+  scene.add(sun, sun.target, new THREE.HemisphereLight('#fff6ec', '#7a3b45', .5));
+  // soft shadow on the stone
+  const blob = new THREE.Mesh(new THREE.PlaneGeometry(2.3, .62), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, map: paint(128, 64, (x, w, h) => { x.scale(1, .5); const g = x.createRadialGradient(64, 64, 4, 64, 64, 62); g.addColorStop(0, 'rgba(20,0,5,.75)'); g.addColorStop(1, 'rgba(20,0,5,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); }) })); blob.position.set(0, .0, -.1); scene.add(blob);
+
+  const me = makeHero(); scene.add(me.g);
+  // the party hat of the night
+  const hat = new THREE.Group(), stripes = paint(512, 256, (x, w, h) => { x.fillStyle = '#c91f3d'; x.fillRect(0, 0, w, h); x.fillStyle = '#fff3e2'; for (let i = -4; i < 12; i++) { x.beginPath(); x.moveTo(i * 64, h); x.lineTo(i * 64 + 30, h); x.lineTo(i * 64 + 158, 0); x.lineTo(i * 64 + 128, 0); x.fill(); } });
+  hat.add(mesh(new THREE.ConeGeometry(.31, .66, 48, 1, true), new THREE.MeshPhysicalMaterial({ map: stripes, roughness: .42, clearcoat: .6, side: THREE.DoubleSide }), 0, .33, 0), mesh(new THREE.TorusGeometry(.31, .035, 14, 48), mat('#e8b04a', .24, 1), 0, .01, 0, Math.PI / 2), mesh(new THREE.IcosahedronGeometry(.095, 1), mat('#e8b04a', .3, 1), 0, .69, 0));
+  hat.position.set(.13, 1.2, .02); hat.rotation.z = -.2; me.head.add(hat);
+  // the card he carries: thick paper, a flap, a wax seal
+  const card = new THREE.Group(), front = paint(512, 340, (x, w, h) => { x.fillStyle = '#fff3e0'; x.fillRect(0, 0, w, h); x.strokeStyle = 'rgba(150,90,60,.35)'; x.lineWidth = 4; x.beginPath(); x.moveTo(0, h); x.lineTo(w * .42, h * .5); x.moveTo(w, h); x.lineTo(w * .58, h * .5); x.stroke(); const g = x.createLinearGradient(0, 0, 0, h * .62); g.addColorStop(0, '#fff9ee'); g.addColorStop(1, '#ffe6c4'); x.shadowColor = 'rgba(110,40,30,.45)'; x.shadowBlur = 16; x.shadowOffsetY = 5; x.fillStyle = g; x.beginPath(); x.moveTo(0, 0); x.lineTo(w / 2, h * .62); x.lineTo(w, 0); x.fill(); });
+  const paper = new THREE.MeshStandardMaterial({ color: '#ffeed6', roughness: .8 }); card.add(mesh(new THREE.BoxGeometry(1.12, .74, .05), [paper, paper, paper, paper, new THREE.MeshStandardMaterial({ map: front, roughness: .75 }), paper]), mesh(new THREE.CylinderGeometry(.125, .135, .05, 40), new THREE.MeshPhysicalMaterial({ color: '#c4142f', roughness: .3, clearcoat: 1 }), 0, -.07, .04, Math.PI / 2), mesh(new THREE.TorusGeometry(.075, .012, 10, 30), new THREE.MeshPhysicalMaterial({ color: '#e0405a', roughness: .3, clearcoat: 1 }), 0, -.07, .068)); card.visible = false; scene.add(card);
+
+  let base = 'idle', until = 0, now = 0, W = 1, H = 1, held = false, tw = [], boomC = new THREE.Color('#ffc27a'), boomV = 0, side = 0; const a = new THREE.Vector3(), b = new THREE.Vector3(), warm = new THREE.Color('#ffc27a');
+  const tween = (d, fn, end) => tw.push({ t: 0, d, fn, end });
+  const S = {
+    size(w, h, dpr) { W = w; H = h; R.setPixelRatio(dpr); R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); },
+    lite() { R.shadowMap.enabled = false; sun.castShadow = false; },
+    base(p) { base = p; until = 0; me.set(p); }, pose(p, s = 1.2) { me.set(p); until = now + s; }, talk(s) { me.talk(s); }, look(x, y) { me.look(x, y); clearTimeout(S.lt); S.lt = setTimeout(() => me.look(0, 0), 1500); }, dance(s) { me.dance(s); },
+    enter(done) { const from = 2.05 * W / H + 1.2; me.g.position.x = from; me.g.rotation.y = -1.15; me.walk(1);
+      tween(1.35, k => { me.g.position.x = from * (1 - out3(k) * .5 - k * .5); }, () => { me.walk(0); tween(.35, k => { me.g.rotation.y = -1.15 * (1 - k); }); tween(.5, k => { me.g.position.y = Math.sin(k * Math.PI) * .6; }, () => { me.squash(-4.5); S.pose('wave', 2); done?.(); }); }); },
+    hop() { tween(.46, k => { me.g.position.y = Math.sin(k * Math.PI) * .55; }, () => me.squash(-4)); },
+    hold(on) { held = on; card.visible = on; card.scale.setScalar(1); card.rotation.set(0, 0, 0); S.base(on ? 'hold' : 'idle'); },
+    toss(cb) { if (!held) { S.pose('up', 1); return cb(); } held = false; me.squash(-5); const p = card.position.clone(); tween(.22, k => { card.position.y = p.y - Math.sin(k * Math.PI) * .22; }, () => { me.squash(4); S.pose('up', 1.1); tween(.62, k => { card.position.set(p.x, p.y + k * 3.4, p.z - k * .6); card.rotation.set(k * 2, k * 9, 0); card.scale.setScalar(1 - k * .55); }, () => { card.visible = false; cb(); }); }); base = 'idle'; },
+    flash(c, x) { boomC.setStyle('rgb(' + c + ')'); boomV = 1; side = x < .5 ? 0 : 1; },
+    tick(t, dt) { now = t; if (until && t > until) { until = 0; me.set(base); }
+      for (const q of [...tw]) { q.t += dt; const k = Math.min(1, q.t / q.d); q.fn(k); if (k === 1) { tw.splice(tw.indexOf(q), 1); q.end?.(); } }
+      me.tick(t, dt); boomV *= Math.exp(-dt * 2.6); rims.forEach((l, i) => { l.color.copy(warm).lerp(boomC, Math.min(1, boomV * 1.5)); l.intensity = 1.4 + boomV * (i === side ? 7 : 3); });
+      blob.position.x = me.g.position.x; blob.material.opacity = 1 - me.g.position.y * .9;
+      if (held) { me.g.updateMatrixWorld(); me.hand(1, a); me.hand(-1, b); card.position.copy(a).add(b).multiplyScalar(.5); card.position.z += .12; card.position.y += .12; card.rotation.set(-.12, Math.sin(t * 1.3) * .08, Math.sin(t * 2.1) * .03); }
+      R.render(scene, cam); },
+    snap(w, h, pose) { const o = document.createElement('canvas'); o.width = w; o.height = h; const keep = [W, H, R.getPixelRatio()], x = me.g.position.x; me.g.position.set(0, 0, 0); me.g.rotation.y = 0; me.set(pose); me.look(0, 0); for (let i = 0; i < 90; i++) me.tick(1 + i / 60, 1 / 60); const c = card.visible; card.visible = false; blob.position.x = 0; S.size(w, h, 1); R.render(scene, cam); o.getContext('2d').drawImage(canvas, 0, 0, w, h); card.visible = c; me.g.position.x = x; me.set(base); S.size(...keep); return o; },
+  };
+  me.g.position.x = 99; return S;
+}
